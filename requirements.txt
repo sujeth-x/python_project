@@ -1,0 +1,9 @@
+ultralytics
+opencv-python
+numpy
+torch
+pyttsx3
+SpeechRecognition
+pyaudio
+langchain-google-genai
+python-dotenv

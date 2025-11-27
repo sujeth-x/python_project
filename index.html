@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IRuin Visual Assistant</title>
+
+<style>
+  body { font-family: Arial; background:#000; color:#fff; text-align:center; margin:0 }
+  header{ padding:10px; font-size:20px; background:#111; border-bottom:2px solid #333; }
+  #video-stream{ width:100%; max-height:70vh; background:#000; }
+  #status { padding:12px; background:#101010; color:#33ff55; font-size:18px; min-height:40px; }
+  .controls{ padding:15px; }
+  button{ padding:12px 18px; margin:6px; font-size:17px; font-weight:bold; border-radius:8px; border:none; cursor:pointer; }
+  .ask-btn{ background:#2962ff; color:#fff; }
+  .stop-btn{ background:#d50000; color:#fff; }
+</style>
+</head>
+<body>
+
+<header>IRuin Visual Assistant</header>
+<img id="video-stream" src="" alt="AI Stream">
+<div id="status">Connecting...</div>
+
+<div class="controls">
+    <button class="ask-btn" onclick="ask()">🎤 Ask</button>
+    <button class="stop-btn" onclick="stopSpeaking()">🔇 Stop Voice</button>
+</div>
+
+<script>
+const API_BASE = "http://192.168.29.203:8000";  // CHANGE TO YOUR PC IP
+document.getElementById("video-stream").src = `${API_BASE}/video`;
+
+function checkHealth(){
+  fetch(`${API_BASE}/health`).then(r=>r.json())
+  .then(d=>{ document.getElementById("status").innerText=(d.status==="ok"?"Camera + AI Ready ✅":"Camera Issue ❌"); })
+  .catch(()=>{ document.getElementById("status").innerText="Connection Lost ❌"; });
+}
+setInterval(checkHealth,5000); checkHealth();
+
+async function ask(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ alert("Voice not supported"); return;}
+  const rec = new SR(); rec.lang="en-US"; rec.interimResults=false;
+  rec.onstart=()=>document.getElementById("status").innerText="🎤 Listening...";
+  rec.onerror=()=>document.getElementById("status").innerText="❌ Voice error";
+  rec.onresult=(e)=> sendQuery(e.results[0][0].transcript);
+  rec.start();
+}
+
+async function sendQuery(text){
+  document.getElementById("status").innerText="🤖 Understanding...";
+  await fetch(`${API_BASE}/query`,{
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({query:text})
+  });
+
+  const poll=setInterval(async()=>{
+    const res=await fetch(`${API_BASE}/result`);
+    const data=await res.json();
+    if(data.reply){
+      speakOnPhone(data.reply);
+      document.getElementById("status").innerText=data.reply;
+      clearInterval(poll);
+    }
+  },600);
+}
+
+function speakOnPhone(msg){ stopSpeaking(); const s=new SpeechSynthesisUtterance(msg); s.lang="en-US"; window.speechSynthesis.speak(s);}
+function stopSpeaking(){ window.speechSynthesis.cancel();}
+</script>
+
+</body>
+</html>
